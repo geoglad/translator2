@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="theme-color" content="#1a1a2e"/>
+<meta name="apple-mobile-web-app-title" content="Переводчик"/>
+<link rel="manifest" href="manifest.json"/>
+<title>RU ↔ 中文 Переводчик</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;}
+html,body{width:100%;height:100%;overflow:hidden;background:#1a1a2e;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;}
+.app{display:flex;flex-direction:column;width:100%;height:100vh;height:100dvh;}
+
+.half{flex:1;display:flex;flex-direction:column;padding:12px;overflow:hidden;min-height:0;}
+.half-top{background:linear-gradient(150deg,#0a2540,#1a4a8a);}
+.half-bot{background:linear-gradient(150deg,#0f2a08,#1e5c10);}
+.half-top-inner{transform:rotate(180deg);display:flex;flex-direction:column;height:100%;}
+.half-bot-inner{display:flex;flex-direction:column;height:100%;}
+
+.lang-label{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:rgba(255,255,255,0.55);margin-bottom:8px;flex-shrink:0;}
+
+.bubbles{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;min-height:0;padding-bottom:2px;scrollbar-width:none;}
+.bubbles::-webkit-scrollbar{display:none;}
+
+.bubble{max-width:90%;border-radius:18px;padding:10px 14px;font-size:15px;line-height:1.55;word-break:break-word;color:#fff;}
+.bubble-out{align-self:flex-end;background:rgba(255,255,255,0.2);border-bottom-right-radius:4px;}
+.bubble-in{align-self:flex-start;background:rgba(255,255,255,0.1);border-bottom-left-radius:4px;}
+.bubble-py{font-size:11px;opacity:0.6;margin-top:4px;font-style:italic;}
+.bubble-thinking{opacity:0.4;font-style:italic;}
+
+.controls{display:flex;gap:8px;align-items:center;margin-top:10px;flex-shrink:0;}
+.mic-btn{
+  flex:1;height:52px;border-radius:26px;border:none;
+  font-size:15px;font-weight:600;color:#fff;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  transition:transform 0.12s;user-select:none;
+}
+.mic-btn:active{transform:scale(0.95);}
+.mic-top{background:rgba(30,100,190,0.75);box-shadow:0 4px 16px rgba(30,100,190,0.4);}
+.mic-bot{background:rgba(40,120,20,0.75);box-shadow:0 4px 16px rgba(40,120,20,0.4);}
+.mic-btn.listening{animation:glow 0.75s infinite alternate;}
+@keyframes glow{from{box-shadow:0 0 8px rgba(255,255,255,0.15);}to{box-shadow:0 0 24px rgba(255,255,255,0.5);}}
+.mic-icon{font-size:22px;line-height:1;}
+.rpt-btn{
+  width:50px;height:50px;border-radius:50%;flex-shrink:0;
+  border:1.5px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.08);
+  color:#fff;font-size:19px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+}
+.rpt-btn:active{background:rgba(255,255,255,0.22);}
+
+/* DIVIDER */
+.divider{
+  height:52px;background:#111122;flex-shrink:0;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 12px;
+  border-top:0.5px solid rgba(255,255,255,0.07);
+  border-bottom:0.5px solid rgba(255,255,255,0.07);
+  gap:8px;
+}
+.api-tabs{display:flex;gap:4px;flex-shrink:0;}
+.api-tab{
+  padding:5px 11px;border-radius:16px;font-size:12px;font-weight:600;cursor:pointer;
+  border:1px solid rgba(255,255,255,0.15);background:transparent;color:rgba(255,255,255,0.4);
+  transition:all 0.18s;
+}
+.api-tab.active{background:rgba(255,255,255,0.15);color:#fff;border-color:rgba(255,255,255,0.3);}
+.pill{padding:5px 11px;border-radius:16px;font-size:12px;font-weight:600;transition:all 0.2s;white-space:nowrap;}
+.pill-ready{background:rgba(80,180,40,0.2);color:#90e060;border:1px solid rgba(80,180,40,0.35);}
+.pill-busy{background:rgba(220,160,30,0.2);color:#f0c060;border:1px solid rgba(220,160,30,0.35);}
+.pill-err{background:rgba(220,60,60,0.2);color:#f09090;border:1px solid rgba(220,60,60,0.35);}
+
+.empty-hint{flex:1;display:flex;align-items:center;justify-content:center;}
+.empty-hint span{font-size:13px;color:rgba(255,255,255,0.25);text-align:center;line-height:1.7;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- TOP: Chinese person (rotated) -->
+  <div class="half half-top">
+    <div class="half-top-inner">
+      <div class="lang-label">🇨🇳 中文 — 按下按钮说话</div>
+      <div class="bubbles" id="bzh">
+        <div class="empty-hint"><span>中国人按下面的按钮说话<br>Китаец нажимает кнопку ниже</span></div>
+      </div>
+      <div class="controls">
+        <button class="mic-btn mic-top" id="mic-zh" onclick="startMic('zh')">
+          <span class="mic-icon">🎤</span>
+          <span id="lbl-zh">说话 / Speak</span>
+        </button>
+        <button class="rpt-btn" onclick="speakLast('zh')">🔊</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIVIDER with API toggle -->
+  <div class="divider">
+    <div class="api-tabs">
+      <button class="api-tab active" id="tab-qwen" onclick="setApi('qwen')">🟠 Qwen</button>
+      <button class="api-tab" id="tab-ds" onclick="setApi('deepseek')">🔵 DeepSeek</button>
+    </div>
+    <span class="pill pill-ready" id="pill">● Готов</span>
+  </div>
+
+  <!-- BOTTOM: Russian (wife) -->
+  <div class="half half-bot">
+    <div class="half-bot-inner">
+      <div class="lang-label">🇷🇺 Русский — нажми и говори</div>
+      <div class="bubbles" id="bru">
+        <div class="empty-hint"><span>Нажми кнопку и говори по-русски —<br>перевод появится сверху для китайца</span></div>
+      </div>
+      <div class="controls">
+        <button class="mic-btn mic-bot" id="mic-ru" onclick="startMic('ru')">
+          <span class="mic-icon">🎤</span>
+          <span id="lbl-ru">Говорить</span>
+        </button>
+        <button class="rpt-btn" onclick="speakLast('ru')">🔊</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+<script>
+const APIS = {
+  qwen: {
+    url: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+    model: 'qwen-turbo',
+    key: 'sk-27a7b336305a4e0898a616321ecea85a'
+  },
+  deepseek: {
+    url: 'https://api.deepseek.com/chat/completions',
+    model: 'deepseek-chat',
+    key: 'sk-aa00f8438d404db883e7b6074ab85942'
+  }
+};
+
+let currentApi = 'qwen';
+let busy = false, isListening = false, recognition = null;
+let lastText = { ru: '', zh: '' };
+let hintRemoved = { ru: false, zh: false };
+
+function setApi(api) {
+  currentApi = api;
+  document.getElementById('tab-qwen').classList.toggle('active', api === 'qwen');
+  document.getElementById('tab-ds').classList.toggle('active', api === 'deepseek');
+  setPill('pill-ready', '● Готов');
+}
+
+function setPill(cls, txt) {
+  const p = document.getElementById('pill');
+  p.className = 'pill ' + cls;
+  p.textContent = txt;
+}
+
+function removeHint(side) {
+  if (hintRemoved[side]) return;
+  const h = document.querySelector('#b' + side + ' .empty-hint');
+  if (h) h.remove();
+  hintRemoved[side] = true;
+}
+
+function addBubble(side, text, py, isOut, thinking) {
+  removeHint(side);
+  const a = document.getElementById('b' + side);
+  const d = document.createElement('div');
+  d.className = 'bubble bubble-' + (isOut ? 'out' : 'in') + (thinking ? ' bubble-thinking' : '');
+  if (thinking) d.id = 'think-' + side;
+  d.textContent = text;
+  if (py) {
+    const p = document.createElement('div');
+    p.className = 'bubble-py';
+    p.textContent = '📖 ' + py;
+    d.appendChild(p);
+  }
+  a.appendChild(d);
+  a.scrollTop = a.scrollHeight;
+}
+
+function removeThink(side) {
+  const e = document.getElementById('think-' + side);
+  if (e) e.remove();
+}
+
+async function translate(text, from) {
+  if (busy) return null;
+  busy = true;
+  setPill('pill-busy', '⏳ Перевод...');
+
+  const api = APIS[currentApi];
+  const prompt = from === 'ru'
+    ? `Translate to Chinese Simplified. Reply JSON only, no markdown: {"zh":"translation","py":"pinyin"}\nText: "${text}"`
+    : `Translate to Russian. Reply JSON only, no markdown: {"ru":"translation","py":"pinyin romanization"}\nText: "${text}"`;
+
+  try {
+    const r = await fetch(api.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + api.key },
+      body: JSON.stringify({ model: api.model, max_tokens: 300, messages: [{ role: 'user', content: prompt }] })
+    });
+    const data = await r.json();
+    let raw = (data.choices?.[0]?.message?.content || '').trim().replace(/```json|```/g, '').trim();
+    const obj = JSON.parse(raw);
+    setPill('pill-ready', '● ' + (currentApi === 'qwen' ? 'Qwen' : 'DeepSeek'));
+    return from === 'ru' ? { text: obj.zh, py: obj.py } : { text: obj.ru, py: obj.py };
+  } catch (e) {
+    setPill('pill-err', '⚠ Ошибка — попробуй другой API');
+    setTimeout(() => setPill('pill-ready', '● Готов'), 3500);
+    return null;
+  } finally {
+    busy = false;
+  }
+}
+
+function speakText(text, lang) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang === 'zh' ? 'zh-CN' : 'ru-RU';
+  u.rate = 0.85;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(u);
+}
+
+function speakLast(lang) {
+  if (lastText[lang]) speakText(lastText[lang], lang);
+}
+
+function startMic(lang) {
+  if (isListening) { recognition?.stop(); return; }
+  if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+    alert('Используй Chrome — он поддерживает голосовой ввод');
+    return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.lang = lang === 'ru' ? 'ru-RU' : 'zh-CN';
+  recognition.interimResults = false;
+
+  const btn = document.getElementById('mic-' + lang);
+  const lbl = document.getElementById('lbl-' + lang);
+  const tgt = lang === 'ru' ? 'zh' : 'ru';
+
+  recognition.onstart = () => {
+    isListening = true;
+    btn.classList.add('listening');
+    lbl.textContent = lang === 'ru' ? '🔴 Слушаю...' : '🔴 听中...';
+  };
+  recognition.onresult = async (e) => {
+    const text = e.results[0][0].transcript;
+    btn.classList.remove('listening');
+    lbl.textContent = lang === 'ru' ? 'Говорить' : '说话 / Speak';
+    isListening = false;
+
+    addBubble(lang, text, '', true, false);
+    lastText[lang] = text;
+    addBubble(tgt, '...', '', false, true);
+
+    const res = await translate(text, lang);
+    removeThink(tgt);
+    if (res) {
+      addBubble(tgt, res.text, res.py, false, false);
+      lastText[tgt] = res.text;
+      speakText(res.text, tgt);
+    } else {
+      addBubble(tgt, '⚠ Нет ответа — попробуй другой API', '', false, false);
+    }
+  };
+  recognition.onerror = () => {
+    isListening = false;
+    btn.classList.remove('listening');
+    lbl.textContent = lang === 'ru' ? 'Говорить' : '说话 / Speak';
+  };
+  recognition.onend = () => {
+    isListening = false;
+    btn.classList.remove('listening');
+    lbl.textContent = lang === 'ru' ? 'Говорить' : '说话 / Speak';
+  };
+  recognition.start();
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

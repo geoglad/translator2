@@ -1,0 +1,14 @@
+{
+  "name": "Переводчик RU ↔ 中文",
+  "short_name": "Переводчик",
+  "description": "Русско-китайский голосовой переводчик",
+  "start_url": "/Translator2/",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#1a1a2e",
+  "theme_color": "#1a1a2e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
